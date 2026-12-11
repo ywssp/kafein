@@ -9,7 +9,9 @@
 	import HomeIcon from '@iconify-svelte/mdi/home';
 	import SparklesIcon from '@iconify-svelte/mdi/sparkles';
 	import HistoryIcon from '@iconify-svelte/mdi/history';
+	import ImageIcon from '@iconify-svelte/mdi/image-multiple';
 	import HelpIcon from '@iconify-svelte/mdi/help';
+	import InformationIcon from '@iconify-svelte/mdi/information';
 	import CogIcon from '@iconify-svelte/mdi/cog';
 
 	// Minimize Bar Icons
@@ -46,28 +48,34 @@
 	>
 		<!-- Title -->
 		<h1 class="flex items-center gap-2 align-top text-4xl font-bold">
-			<CoffeeIcon class="h-10" />
+			<CoffeeIcon class="h-9" />
 			{#if !navCollapsed}
 				<span transition:fade> KafeIn </span>
 			{/if}
 		</h1>
 
 		<!-- Tabs -->
-		<div class="flex flex-col justify-start gap-4 text-2xl  text-cream">
+		<div class="flex min-h-0 flex-col justify-start gap-4 overflow-y-auto text-2xl text-cream">
 			<NavigationTab href={resolve("/(app)")} label="Home" {navCollapsed}
-				><HomeIcon class="h-8 text-almond" /></NavigationTab
+				><HomeIcon class="h-7 text-almond" /></NavigationTab
 			>
 			<NavigationTab href={resolve("/(app)/recommend")} label="Recommend" {navCollapsed}
-				><SparklesIcon class="h-8 text-almond" /></NavigationTab
+				><SparklesIcon class="h-7 text-almond" /></NavigationTab
 			>
 			<NavigationTab href={resolve("/(app)/history")} label="History" {navCollapsed}
-				><HistoryIcon class="h-8 text-almond" /></NavigationTab
+				><HistoryIcon class="h-7 text-almond" /></NavigationTab
+			>
+			<NavigationTab href={resolve("/(app)/images")} label="Images" {navCollapsed}
+				><ImageIcon class="h-7 text-almond" /></NavigationTab
 			>
 			<NavigationTab href={resolve("/(app)/help")} label="Help" {navCollapsed}
-				><HelpIcon class="h-8 text-almond" /></NavigationTab
+				><HelpIcon class="h-7 text-almond" /></NavigationTab
+			>
+			<NavigationTab href={resolve("/(app)/about")} label="About" {navCollapsed}
+				><InformationIcon class="h-7 text-almond" /></NavigationTab
 			>
 			<NavigationTab href={resolve("/(app)/settings")} label="Settings" {navCollapsed}
-				><CogIcon class="h-8 text-almond" /></NavigationTab
+				><CogIcon class="h-7 text-almond" /></NavigationTab
 			>
 			<!-- <NavigationTab href={resolve("/(app)/users")} label="Users" {navCollapsed}
 				><UsersIcon class="h-8 text-almond" /></NavigationTab
@@ -84,7 +92,7 @@
 		<div class={['mt-auto flex justify-between gap-4', navCollapsed && 'flex-col items-center']}>
 			<!-- Log Out Button -->
 			<div class="flex items-center gap-1 rounded-full" title={data.user.username}>
-				<UserCircleIcon class="h-10" />
+				<UserCircleIcon class="h-5" />
 			{#if !navCollapsed}
 				<span transition:fade class="truncate">{data.user.username}</span>
 			{/if}
