@@ -664,7 +664,7 @@
 			<InputField
 				id="coffee_blend"
 				name="coffeeBlend"
-				label="Coffee Blend"
+				label="Coffee Blend (Manual Input)"
 				component="select"
 				required
 				bind:value={form.coffeeBlend}
@@ -677,7 +677,7 @@
 			<InputField
 				id="brewing_cycles"
 				name="brewingCycles"
-				label="Brewing Cycle"
+				label="Brewing Cycle (Manual Input)"
 				component="select"
 				required
 				bind:value={form.brewingCycles}
@@ -690,7 +690,7 @@
 			<InputField
 				id="brewing_method"
 				name="brewingMethod"
-				label="Brewing Method"
+				label="Brewing Method (Manual Input)"
 				component="select"
 				required
 				bind:value={form.brewingMethod}
@@ -703,7 +703,7 @@
 			<InputField
 				id="ground_size"
 				name="groundSize"
-				label="Ground Size"
+				label="Ground Size (Direct System Detection)"
 				component="select"
 				required
 				bind:value={form.groundSize}
@@ -716,7 +716,7 @@
 			<InputField
 				id="moisture_condition"
 				name="moistureCondition"
-				label="Moisture Condition"
+				label="Moisture Condition (Direct System Detection)"
 				component="select"
 				required
 				bind:value={form.moistureCondition}
@@ -731,7 +731,7 @@
 				name="scgAmount"
 				type="number"
 				inputmode="numeric"
-				label="SCG Amount (grams)"
+				label="SCG Amount (grams) (Optional)"
 				required
 				min={1}
 				placeholder="Enter amount in grams (e.g. 250)"
@@ -751,7 +751,7 @@
 			<InputField
 				id="storage_duration"
 				name="storageDuration"
-				label="Storage Duration"
+				label="Storage Duration (Indirect System Detection)"
 				component="select"
 				required
 				bind:value={form.storageDuration}
@@ -764,7 +764,7 @@
 			<InputField
 				id="processing_state"
 				name="processingState"
-				label="Processing State"
+				label="Processing State (Indirect System Detection)"
 				component="select"
 				required
 				bind:value={form.processingState}
@@ -777,7 +777,7 @@
 			<InputField
 				id="drying_condition"
 				name="dryingCondition"
-				label="Drying Condition"
+				label="Drying Condition (Indirect System Detection)"
 				component="select"
 				required
 				bind:value={form.dryingCondition}
@@ -790,7 +790,7 @@
 			<InputField
 				id="composting_status"
 				name="compostingStatus"
-				label="Composting Status"
+				label="Composting Status (Manual Input)"
 				component="select"
 				required
 				bind:value={form.compostingStatus}
