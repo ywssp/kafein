@@ -199,7 +199,7 @@ export async function analyzeScgImage(imageDataUrl: string): Promise<CvAnalysis>
 
 	if (!roboflow && !cfg.serviceUrl) {
 		return emptyAnalysis(
-			'Computer vision is not configured. Set ROBOFLOW_API_KEY or CV_SERVICE_URL to enable photo analysis.'
+			'Automatic photo check is not set up yet. You can still enter the details yourself.'
 		);
 	}
 
@@ -246,7 +246,7 @@ export async function analyzeScgImage(imageDataUrl: string): Promise<CvAnalysis>
 				console.error('Roboflow workflow error response:', await response.text());
 			}
 			return emptyAnalysis(
-				`The computer vision service responded with ${response.status}. Check its URL and credentials.`
+				'The photo check is not available right now. You can still enter the details yourself.'
 			);
 		}
 
@@ -280,7 +280,7 @@ export async function analyzeScgImage(imageDataUrl: string): Promise<CvAnalysis>
 	} catch (error) {
 		console.error('Computer vision request failed:', error);
 		return emptyAnalysis(
-			'The computer vision service could not be reached. Check CV_SERVICE_URL and try again.'
+			'The photo check could not be reached. You can still enter the details yourself.'
 		);
 	}
 }

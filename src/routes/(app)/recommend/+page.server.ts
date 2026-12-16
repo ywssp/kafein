@@ -53,7 +53,7 @@ export const actions: Actions = {
 			});
 		}
 		if (contamination.length === 0) {
-			return fail(400, { message: 'Please select at least one contamination option.' });
+			return fail(400, { message: 'Please choose at least one option under Visible mold or debris.' });
 		}
 
 		const evaluated = evaluateScgPathways({
@@ -130,11 +130,11 @@ export const actions: Actions = {
 			parsedForm = JSON.parse(formJson);
 			parsedResults = JSON.parse(resultsJson);
 		} catch {
-			return fail(400, { saveError: 'Invalid recommendation payload.' });
+			return fail(400, { saveError: 'The recommendation could not be saved. Please try again.' });
 		}
 
 		if (parsedResults.length === 0) {
-			return fail(400, { saveError: 'No recommendation results to save.' });
+			return fail(400, { saveError: 'There are no results to save. Please get a recommendation first.' });
 		}
 
 		const detections = parseJsonArray<CvDetection>(formData.get('cvDetections'), []);

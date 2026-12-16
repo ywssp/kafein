@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BaseButton from '$lib/components/interactables/BaseButton.svelte';
@@ -22,36 +23,36 @@
 	// Quick start: how the app flows
 	const steps = [
 		{
-			title: 'Create a Recommendation',
-			body: 'Sign in, open Recommend, then take or upload a clear photo of the grounds (or skip the photo). Next, fill in every field: Intended Application, Coffee Blend, Brewing Cycle, Brewing Method, Ground Size, Moisture Condition, SCG Amount (grams), Storage Duration, Processing State, Drying Condition and Composting Status. Then tick at least one Visible Contamination option, and optionally the Materials Mixed In and Available Equipment. Click "Get Recommendation".'
+			title: 'Photo & CV Check (Step 1)',
+			body: 'Open Recommend, upload or take a photo and optionally run "Analyze Photo (YOLO)" to detect coffee grounds, check for contamination/materials, and preview a photo classification (Wet SCG, Dry SCG, or Mold)—or click "Skip the photo and enter details manually".'
 		},
 		{
-			title: 'Review the Results',
-			body: 'Scroll down to see the suitability charts and one card per application pathway, each with a predicted value, a preparation guide, what helps, what limits, and how to improve.'
+			title: 'Fill in Batch Details (Step 2)',
+			body: 'Choose an Intended Application (or "Explore All Applications"), set Coffee Blend, Brewing Cycle, Brewing Method, Ground Size, Moisture Condition, SCG Amount (grams), Storage Duration, Processing State, Drying Condition, and Composting Status, then tick Visible Contamination and optional Materials Mixed in / Available Equipment.'
 		},
 		{
-			title: 'Save the Recommendation',
-			body: 'Click "Save Recommendation" at the bottom of the results to store it in your history. If you leave without saving, a popup will ask whether to save, stay or leave.'
+			title: 'Review Results & Charts (Step 3)',
+			body: 'Click "Get Recommendation" to evaluate your batch. Scroll down to view the suitability share and tier breakdown charts along with cards showing scores, predicted values, preparation guides, supporting/limiting factors, and remediation tips.'
 		},
 		{
-			title: 'Manage from the History tab',
-			body: 'Select any saved recommendation to view its details and results. You can also delete it.'
+			title: 'Save or Manage in History',
+			body: 'Add an optional note and click "Save Recommendation" to store the batch and photo in your account history. If you navigate away unsaved, a popup lets you save & leave, stay, or leave without saving.'
 		}
 	];
 
 	// How recommendations work
 	const howItWorks = [
 		{
-			title: 'Step 1: Linear Regression predicts a real value (Ŷ)',
-			body: 'For each pathway, a simple regression formula uses your inputs (such as moisture or composting status) to predict a measurable outcome, for example the Germination Index (%) for compost or the Tensile Index (Nm/g) for paper composites.'
+			title: 'Step 1: Photo check & CV analysis (optional)',
+			body: 'If you upload a photo, you can run CV analysis (/api/cv/analyze) to detect spent coffee grounds, check for mold or foreign materials, pre-fill matching options, and show a photo classification (Wet SCG, Dry SCG, or Mold)—or skip straight to manual entry.'
 		},
 		{
-			title: 'Step 2: Mamdani Fuzzy Logic turns it into a score',
-			body: 'The predicted value and your other inputs are checked against fuzzy rules (Low, Moderate, High). The rule weights are combined into a single suitability score from 0 to 100%.'
+			title: 'Step 2: Server evaluation & rule scoring',
+			body: 'Submitting the form sends your batch details and CV detections to the server (?/evaluate), which calculates a suitability score (0–100%), suitability tier, predicted metric, preparation guide, supporting/limiting factors, and remediation tips for each pathway.'
 		},
 		{
-			title: 'Step 3: Pathways are ranked',
-			body: 'Pathways are sorted by score. If you chose an Intended Application, it is pinned to the top so you can always see how it performs, followed by the others for comparison.'
+			title: 'Step 3: Pathway ranking & comparison',
+			body: 'Pathways are evaluated and displayed with share and tier breakdown charts. If you pick a specific Intended Application (such as Compost & Soil Amendment, Adsorbent Applications, or Gardening), it is highlighted while other pathways remain visible for comparison.'
 		}
 	];
 
@@ -64,237 +65,199 @@
 	// Reading results
 	const resultParts = [
 		{
+			term: 'SCG Classification Badge',
+			def: 'Shows the evaluated SCG state (Wet SCG, Dry SCG, or Mold), confidence percentage, and source (Photo model, Estimated from details, or Photo + details) when available.'
+		},
+		{
 			term: 'Application Suitability Share',
-			def: 'The left donut chart. It shows how each pathway\'s score compares with the others. "Top Score" in the center is the highest single score.'
+			def: 'The left donut chart showing how each pathway\'s score compares across evaluated pathways, with "Top Score" in the center.'
 		},
 		{
 			term: 'Suitability Breakdown',
-			def: 'The right donut chart. It counts how many pathways fall into High, Moderate and Low. "Avg Fit" is the average score across all ranked pathways.'
+			def: 'The right donut chart showing how many pathways fall into High (≥75%), Moderate (45–74%), and Low (<45%), plus "Avg Fit" in the center.'
 		},
 		{
-			term: 'Linear Regression Model Output',
-			def: 'The formula used, the inputs plugged into it, and the predicted value (Ŷ) for that pathway.'
-		},
-		{
-			term: 'Fuzzy rule weights',
-			def: 'The small line under each score (w_Low, w_Mod, w_High) shows how strongly each fuzzy rule fired. They are shown for transparency.'
+			term: 'Predicted Metric & Rule Tag',
+			def: 'Displays the pathway\'s predicted value and label, along with its rule code when provided by the evaluation engine.'
 		},
 		{
 			term: 'Preparation & Ratio Guide',
-			def: 'A suggested mix or procedure scaled to the grams of SCG you entered.'
+			def: 'Provides suggested handling, mixing, or preparation guidance for that pathway.'
 		},
 		{
-			term: '✓ and ✕ lists',
-			def: 'Green ✓ lines are factors that help the pathway. Red ✕ lines are factors that limit it.'
+			term: '✓ and ✕ Factors',
+			def: 'Green ✓ lines highlight supporting factors for the pathway; red ✕ lines highlight limiting factors.'
 		},
 		{
 			term: 'How to Improve Suitability',
-			def: 'Shown when a fix is available, such as composting first, drying in an oven or grinding finer. Some tips depend on the equipment you ticked.'
+			def: 'Appears when remediation guidance is available, such as drying, composting, or adjusting preparation based on your inputs and equipment.'
 		},
 		{
-			term: 'Your Intended Application',
-			def: 'Highlighted at the top when you pick a specific application instead of "Explore All Applications".'
+			term: 'Your Intended Application & Top Match',
+			def: 'Highlights your chosen Intended Application and tags the highest-scoring pathway as "Top Recommended Match" when exploring or comparing.'
 		}
 	];
 
-	// Application pathways
+	// Current application pathways
 	const pathways = [
 		{
 			name: 'Compost & Soil Amendment',
-			predicts: 'Germination Index (%)',
-			best: 'Fully composted SCG mixed with soil, manure or peat moss, with no foreign materials.',
-			avoid: 'Raw SCG applied directly to plants. Caffeine and tannins can stunt growth.'
+			predicts: 'Suitability score & pathway metric from batch inputs',
+			best: 'Clean, properly processed/composted grounds without mold or unwanted foreign materials.',
+			avoid: 'Moldy grounds, unaddressed contaminants, or unsuited moisture/processing states.'
 		},
 		{
-			name: 'Mushroom Cultivation',
-			predicts: 'Mycelial Growth Rate (mm/day)',
-			best: 'Clean, fresh grounds (collected within a few hours) at about 60% moisture, supplemented with sawdust.',
-			avoid: 'Any visible mold or contamination, and long storage without sterilizing.'
+			name: 'Adsorbent Applications',
+			predicts: 'Suitability score & pathway metric from batch inputs',
+			best: 'Properly dried, contaminant-free grounds suited to sorption/adsorption use.',
+			avoid: 'Excessive moisture, mold, or foreign debris that reduce sorption effectiveness.'
 		},
 		{
-			name: 'Paper-Based Composite',
-			predicts: 'Tensile Index (Nm/g)',
-			best: 'Fine or medium grounds blended with paper pulp.',
-			avoid: 'Coarse particles and no paper pulp.'
-		},
-		{
-			name: 'Natural Dye Extraction',
-			predicts: 'Dye Yield (%)',
-			best: 'Grounds brewed only once and not composted.',
-			avoid: 'Many brewing cycles and composted SCG, which have already lost their pigments.'
-		},
-		{
-			name: 'Bio-Based Desiccant',
-			predicts: 'Moisture Sorption Capacity (g/g)',
-			best: 'Dry, air-dried or oven-dried grounds with no mold.',
-			avoid: 'Wet or damp grounds and moldy SCG.'
-		},
-		{
-			name: 'Bio-Briquette Fuel (information only)',
-			predicts: 'Calorific Value (MJ/kg)',
-			best: 'Low moisture grounds mixed with sawdust as a binder.',
-			avoid: 'High moisture. This pathway is shown under Additional Information and is not scored or ranked.'
+			name: 'Gardening',
+			predicts: 'Suitability score & pathway metric from batch inputs',
+			best: 'Safe, clean grounds paired with appropriate processing/composting and soil/amendment practices.',
+			avoid: 'Moldy grounds, foreign materials, or applying unsuitable raw grounds directly without proper prep.'
 		}
 	];
 
 	// Input guide
 	const inputGuide = [
 		{
+			field: 'Photo & Analyze Photo (YOLO)',
+			help: 'Optional image upload (up to 10 MB) on Step 1. Running "Analyze Photo (YOLO)" calls /api/cv/analyze to check for coffee grounds, detect mold or foreign materials, pre-fill matching checkboxes, and display a photo classification.'
+		},
+		{
 			field: 'Intended Application',
-			help: 'Pick the use you have in mind, or "Explore All Applications" to compare every pathway.'
+			help: 'Choose "Explore All Applications" or pick a specific target goal ("Compost & Soil Amendment", "Adsorbent Applications", or "Gardening") to highlight it in the results.'
 		},
 		{
-			field: 'Moisture Condition',
-			help: 'Estimated as Wet (about 65%), Damp (about 42%), Slightly Moist (about 22%) or Dry (about 9%). Pick the closest feel. Moisture affects almost every pathway.'
+			field: 'Coffee Blend, Brewing Cycle & Brewing Method',
+			help: 'Select the blend (Arabica, Robusta, Mixed, Unknown), brewing count (1 Time up to More than 4 times), and method (Espresso, Drip, French Press, Pour Over, Not Indicated).'
 		},
 		{
-			field: 'Ground Size',
-			help: 'Estimated as Fine (about 0.35 mm), Medium (about 0.65 mm) or Coarse (about 1.1 mm). "Unsure" is treated as Medium. It mainly affects paper composites.'
-		},
-		{
-			field: 'Brewing Cycle',
-			help: 'How many times the grounds were brewed. More cycles means fewer extractable pigments, which lowers Natural Dye Extraction.'
-		},
-		{
-			field: 'Storage Duration',
-			help: 'How long the grounds sat before use. Fresher grounds score better for mushroom cultivation.'
-		},
-		{
-			field: 'Processing State, Drying Condition and Composting Status',
-			help: 'Describe what has already been done to the grounds. Composting matters most for compost use, and drying matters most for desiccants.'
+			field: 'Ground Size & Moisture Condition',
+			help: 'Select Ground Size (Fine, Medium, Coarse, Unsure) and Moisture Condition (Wet, Damp, Slightly Moist, Dry).'
 		},
 		{
 			field: 'SCG Amount (grams)',
-			help: 'Required and must be above 0. Recipes and ratios are scaled to this amount.'
+			help: 'Required and must be greater than 0. Enter a positive numeric weight (e.g., 250) to enable "Get Recommendation".'
+		},
+		{
+			field: 'Storage Duration, Processing State, Drying Condition & Composting Status',
+			help: 'Indicate how the batch has been stored and treated (e.g., Freshly Collected to Stored for longer; Raw, Dried, Composted, Thermally Processed; Not Dried, Air-Dried, Oven-Dried; Not Composted to Fully Composted).'
 		},
 		{
 			field: 'Visible Contamination (required)',
-			help: 'Tick at least one option. "No Contamination" cannot be combined with the others. Selecting it clears the rest, and selecting another option clears it.'
+			help: 'Select at least one option: No Contamination, Mold, Foreign Materials, or Unsure. Selecting "No Contamination" clears other options, and selecting another option clears "No Contamination".'
 		},
 		{
-			field: 'Materials Mixed In',
-			help: 'Optional. Soil, peat moss, manure, paper pulp and sawdust change the score and the advice for several pathways.'
-		},
-		{
-			field: 'Available Equipment',
-			help: 'Optional. Ticking an oven or grinder unlocks tailored improvement tips, such as oven-drying or grinding finer.'
+			field: 'Materials Mixed in & Available Equipment',
+			help: 'Optional checkboxes for materials (Soil, Peat Moss, Manure, Paper Pulp, Sawdust) and equipment (Oven, Grinder, Blender).'
 		}
 	];
 
 	// Safety & tips
 	const safety = [
-		{ title: 'Do not use moldy SCG', body: 'Mold lowers or zeroes several pathway scores and can be a health risk. Discard visibly moldy grounds.' },
-		{ title: 'Remove foreign materials', body: 'Sieve out filters, paper, plastic or other debris before soil application or processing.' },
-		{ title: 'Protect yourself when drying or grinding', body: 'Wear a dust mask when grinding or handling dry grounds, and keep ovens attended while drying.' },
-		{ title: 'Pasteurize for mushrooms', body: 'If the grounds are not freshly collected, pasteurize or steam-sterilize the substrate before inoculation.' },
-		{ title: 'Use fresh grounds when you can', body: 'Fresh grounds score better for mushrooms. If you cannot use them right away, dry them before storing.' },
-		{ title: 'Be accurate with your inputs', body: 'The score is only as good as what you enter, so use your real brewing count, moisture and amount.' }
+		{
+			title: 'Discard visibly moldy SCG',
+			body: 'Mold is a contamination hazard and degrades suitability. Do not use moldy grounds for soil, gardening, or adsorbent reuse.'
+		},
+		{
+			title: 'Remove foreign materials',
+			body: 'Separate filters, packaging, debris, or non-coffee items before reusing or saving batch records.'
+		},
+		{
+			title: 'Follow safe drying & equipment practices',
+			body: 'Take care when using an oven, grinder, or blender, avoid fine dust inhalation, and never leave heating appliances unattended.'
+		},
+		{
+			title: 'Store and handle batches promptly',
+			body: 'Moist SCG spoils quickly—dry grounds or process them promptly rather than leaving wet batches sitting.'
+		},
+		{
+			title: 'Verify CV pre-fills before submitting',
+			body: 'Photo analysis pre-fills checkboxes when available, so always review the selected contamination and material options before clicking "Get Recommendation".'
+		},
+		{
+			title: 'Save important evaluations',
+			body: 'Unsaved recommendations are lost if you reset or leave the page without saving.'
+		}
 	];
 
 	const glossary = [
-		{ term: 'SCG', def: 'Spent coffee grounds, the leftover grounds after brewing.' },
-		{ term: 'Linear Regression', def: 'A simple formula (Ŷ = b₀ + b₁X₁ + ...) that predicts a measurable result from your inputs.' },
-		{ term: 'Mamdani Fuzzy Logic', def: 'A rule-based method that blends Low, Moderate and High conditions into one smooth score instead of a hard yes or no.' },
-		{ term: 'Rule Firing Weight', def: 'How strongly a fuzzy rule applies (w_Low, w_Mod, w_High). The final score is a weighted average of the rule outputs.' },
-		{ term: 'Suitability Level', def: 'The label for a score: High (75% and above), Moderate (45 to 74%) or Low (below 45%).' },
-		{ term: 'Predicted Value (Ŷ)', def: 'The outcome the regression model predicts for a pathway, such as germination, tensile strength or yield.' },
-		{ term: 'Germination Index', def: 'A percentage that shows how well seeds sprout in a material. Higher means safer for plants.' },
-		{ term: 'Mycelial Growth Rate', def: 'How fast mushroom mycelium spreads through a substrate, in millimeters per day.' },
-		{ term: 'Tensile Index', def: 'The strength of a paper composite, in Nm/g. Higher means stronger sheets.' },
-		{ term: 'Calorific Value', def: 'The heat energy released when a fuel burns, in MJ/kg. Higher burns hotter.' },
-		{ term: 'Sorption Capacity', def: 'How many grams of water vapor each gram of material can adsorb (g/g).' },
-		{ term: 'C:N Ratio', def: 'The balance of carbon to nitrogen in a mix. SCG is nitrogen-rich, so it is balanced with carbon-rich materials.' },
-		{ term: 'Phytotoxic', def: 'Harmful to plants. Raw SCG contains compounds such as caffeine and tannins that can be phytotoxic.' },
-		{ term: 'Composting', def: 'Biological breakdown of organic matter, which reduces phytotoxic compounds in SCG.' },
-		{ term: 'Pasteurization', def: 'Heat treatment that reduces competing microbes without fully sterilizing the substrate.' }
+		{ term: 'SCG', def: 'Spent coffee grounds remaining after brewing.' },
+		{ term: 'CV Analysis (/api/cv/analyze)', def: 'Optional computer-vision check that inspects an uploaded photo for coffee grounds, contamination/materials, and moisture/mold classification.' },
+		{ term: 'SCG Classification', def: 'The resulting state label (Wet SCG, Dry SCG, or Mold) shown with a confidence score and source indicator.' },
+		{ term: 'Suitability Score (0–100%)', def: 'The calculated fit score for an application pathway based on your submitted batch details and CV detections.' },
+		{ term: 'Suitability Level', def: 'Tier label for a score: High (75% and above), Moderate (45% to 74%), or Low (below 45%).' },
+		{ term: 'Intended Application', def: 'The specific reuse pathway you select on the form to highlight in the results, or "Explore All Applications" to compare all pathways.' },
+		{ term: 'Supporting / Limiting Factors', def: 'The ✓ items that strengthen a pathway score and ✕ items that lower it.' },
+		{ term: 'Remediation', def: 'Suggested adjustments ("How to Improve Suitability") to improve a pathway\'s fit.' },
+		{ term: 'Adsorbent Application', def: 'Using treated/dried SCG to adsorb moisture or substances from air or liquids.' },
+		{ term: 'Compost & Soil Amendment', def: 'Reusing SCG as part of composting or soil conditioning to support organic matter and plant growth.' }
 	];
 
 	const faqs = [
 		{
 			q: 'Why is the Get Recommendation button disabled?',
-			a: 'SCG amount must be above 0 and at least one Visible Contamination option must be ticked.'
+			a: 'SCG Amount (grams) must be greater than 0 and at least one Visible Contamination checkbox must be selected (and evaluation cannot currently be in progress).'
 		},
 		{
-			q: 'What does "Explore All Applications" do?',
-			a: 'It evaluates every pathway and ranks them purely by score. If you pick a specific application instead, that pathway is pinned to the top and highlighted.'
+			q: 'What does "Explore All Applications" do vs. picking a specific application?',
+			a: '"Explore All Applications" compares all evaluated pathways without pinning one as your target goal. Selecting a specific application highlights that pathway in the results while still showing the other pathways.'
 		},
 		{
-			q: 'Why did my intended application score low?',
-			a: 'Check the red ✕ lines on its card to see what is limiting it, then read "How to Improve Suitability" for fixes such as composting, drying or grinding.'
+			q: 'Can I continue without uploading or verifying a photo?',
+			a: 'Yes. On Step 1 you can click "Skip the photo and enter details manually" to go straight to the form.'
 		},
 		{
-			q: 'Why does the same SCG score differently when I change one input?',
-			a: 'Each pathway uses different inputs. For example, moisture affects almost all of them, while composting mostly affects compost and dye extraction. Changing one field can move several scores.'
+			q: 'What does "Analyze Photo (YOLO)" do?',
+			a: 'When available, it analyzes your photo to verify coffee grounds, detect mold or foreign materials, pre-fill matching checkboxes, and display a photo classification badge and confidence score.'
 		},
 		{
-			q: 'Is it safe to use moldy SCG?',
-			a: 'No. Mold lowers or zeroes the score for mushroom cultivation, desiccants and compost, and is not recommended for any pathway.'
+			q: 'Why does "No Contamination" uncheck other contamination options (and vice versa)?',
+			a: '"No Contamination" is mutually exclusive with Mold, Foreign Materials, and Unsure, so selecting it clears the others and selecting any specific option clears "No Contamination".'
 		},
 		{
-			q: 'Why is Bio-Briquette not ranked?',
-			a: 'It is shown under Additional Information for reference only. It is not scored against or ranked with the main pathways.'
+			q: 'Are the recommendations lab-certified results?',
+			a: 'No. As noted at the top of the Help page, recommendations are prototype estimates for educational use and are not lab-validated.'
 		},
 		{
-			q: 'Are the predictions real?',
-			a: 'They are prototype estimates from simplified regression formulas and fuzzy rules, based on published research. Treat them as guidance and not as lab-validated results.'
+			q: 'What happens if I try to leave with an unsaved recommendation?',
+			a: 'A confirmation modal asks whether you want to "Leave without saving", "Stay", or "Save & leave".'
 		},
 		{
-			q: 'What happens if I leave without saving?',
-			a: 'A popup asks whether to leave without saving, stay, or save and leave. If you refresh or close the tab, your browser shows its own warning. Unsaved recommendations are lost.'
-		},
-		{
-			q: 'Where is my saved recommendation stored?',
-			a: 'Saved recommendations are stored in the app database with your account, so they appear in History whenever you sign in on any device. Photos are stored with your account as well.'
-		},
-		{
-			q: 'Can I edit or delete a saved recommendation?',
-			a: 'You can delete it from the History tab. To get an updated result, run a new recommendation with the changed inputs and save it.'
-		},
-		{
-			q: 'What does the Analyze Photo button do?',
-			a: 'When a computer-vision service is configured, it scans the photo for mold, foreign materials and relevant materials, then pre-fills those checkboxes. You can always review and change them. If no model is configured, the button explains that photo analysis is unavailable and the manual form still works.'
-		},
-		{
-			q: 'How do I change my password or delete my account?',
-			a: 'Open Settings from the sidebar. You can change your username, change your password, log out, or permanently delete your account and all saved data.'
+			q: 'Where are saved recommendations stored and how do I update one?',
+			a: 'Saved recommendations (along with your photo and optional note) are stored in your account history. To change inputs and get new results, run a new evaluation and save it.'
 		}
 	];
 
 	const troubleshooting = [
 		{
-			issue: 'The Get Recommendation button stays disabled',
-			fix: 'Enter an SCG amount above 0 and tick at least one option under Visible Contamination (choose "No Contamination" if the grounds look clean).'
+			issue: 'Get Recommendation stays disabled',
+			fix: 'Make sure SCG Amount (grams) is above 0 and at least one Visible Contamination box (such as "No Contamination") is checked.'
 		},
 		{
-			issue: 'Results did not scroll into view',
-			fix: 'Scroll down below the form. The results appear under "Assessment & Application Recommendations".'
+			issue: 'Photo won\'t continue or shows an invalid photo message',
+			fix: 'Ensure the file is an image under 10 MB, retry photo analysis if needed, or click "Skip the photo and enter details manually".'
 		},
 		{
-			issue: 'My saved recommendation is not in History',
-			fix: 'Make sure you clicked "Save Recommendation" (the bar should read "Recommendation saved"), then open the History tab. Saved records are tied to your account, so sign in with the same username.'
+			issue: 'Page doesn\'t automatically jump to results',
+			fix: 'Scroll down below the form to "Assessment & Application Recommendations" (#results-section).'
 		},
 		{
-			issue: 'The leave popup keeps appearing',
-			fix: 'You have an unsaved recommendation. Save it, or choose "Leave without saving" to continue.'
+			issue: 'Leave-without-saving popup keeps appearing',
+			fix: 'You have generated results that have not been saved yet. Click "Save & leave" or "Leave without saving" to navigate away.'
 		},
 		{
-			issue: 'Scores seem too low everywhere',
-			fix: 'Check for mold or foreign materials, very wet grounds, or raw uncomposted grounds. These lower many scores. Follow the "How to Improve Suitability" tips.'
-		},
-		{
-			issue: 'The number did not change after I fixed an input',
-			fix: 'Click "Get Recommendation" again. Results only update when you submit the form.'
+			issue: 'Scores or classifications look unexpected',
+			fix: 'Review Moisture Condition, Processing State, Drying Condition, Composting Status, and Visible Contamination, then click "Get Recommendation" again to re-evaluate.'
 		}
 	];
 
 	const references = [
-		'Pérez-Burillo et al. (2022): Compost & Soil Amendment',
-		'Angeloni et al. (2024): Compost & Soil Amendment',
-		'Brunerová et al. (2020): Bio-Briquette Fuel',
-		'Kaewkhon & Naksupan (2025): Mushroom Cultivation',
-		'Bejenari et al. (2024): Paper-Based Composite',
-		'Melaku et al. (2023): Natural Dye Extraction',
-		'Moussa et al. (2022): Bio-Based Desiccant'
+		'KafeIn Recommend & Evaluation Workflow (SvelteKit application documentation & pathway rules)',
+		'Published literature on spent coffee grounds (SCG) reuse in composting, soil/gardening amendments, and adsorption applications'
 	];
 
 	const q = $derived(search.trim().toLowerCase());
@@ -320,14 +283,64 @@
 			filteredSafety.length === 0 &&
 			filteredTroubleshooting.length === 0
 	);
+
+	let previousOpenStates = new Map<HTMLDetailsElement, boolean>();
+
+	function expandAllForPrint() {
+		previousOpenStates.clear();
+		document.querySelectorAll<HTMLDetailsElement>('.help-print-root details').forEach((el) => {
+			previousOpenStates.set(el, el.open);
+			el.open = true;
+		});
+	}
+
+	function restoreAfterPrint() {
+		previousOpenStates.forEach((wasOpen, el) => {
+			el.open = wasOpen;
+		});
+		previousOpenStates.clear();
+	}
+
+	onMount(() => {
+		const mediaQuery = window.matchMedia('print');
+		const handleChange = (e: MediaQueryListEvent) => {
+			if (e.matches) {
+				expandAllForPrint();
+			} else {
+				restoreAfterPrint();
+			}
+		};
+
+		window.addEventListener('beforeprint', expandAllForPrint);
+		window.addEventListener('afterprint', restoreAfterPrint);
+		mediaQuery.addEventListener('change', handleChange);
+
+		return () => {
+			window.removeEventListener('beforeprint', expandAllForPrint);
+			window.removeEventListener('afterprint', restoreAfterPrint);
+			mediaQuery.removeEventListener('change', handleChange);
+		};
+	});
+
+	function handlePrint() {
+		expandAllForPrint();
+		window.print();
+		// Fallback cleanup in case afterprint isn't fired in a headless/embedded viewer
+		setTimeout(restoreAfterPrint, 500);
+	}
 </script>
 
-<div class="mx-auto w-full max-w-5xl p-8 text-milk">
-	<div class="mb-6">
-		<h1 class="mb-1 text-3xl font-semibold">Help</h1>
-		<p class="text-cream">
-			Guides, definitions and troubleshooting for getting SCG reuse recommendations.
-		</p>
+<div class="help-print-root mx-auto w-full max-w-5xl p-8 text-milk">
+	<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+		<div>
+			<h1 class="mb-1 text-3xl font-semibold">Help</h1>
+			<p class="text-cream">
+				Guides, definitions and troubleshooting for getting SCG reuse recommendations.
+			</p>
+		</div>
+		<div class="shrink-0 print:hidden">
+			<BaseButton palette="caramel" onclick={handlePrint}>Print Guide</BaseButton>
+		</div>
 	</div>
 
 	<!-- Disclaimer -->
@@ -340,12 +353,12 @@
 		type="text"
 		bind:value={search}
 		placeholder="Search help topics..."
-		class="mb-4 block w-full rounded-md border border-espresso bg-cream px-3 py-2 text-ground placeholder-mocha focus:border-caramel focus:ring-1 focus:ring-caramel focus:outline-none"
+		class="mb-4 block w-full rounded-md border border-espresso bg-cream px-3 py-2 text-ground placeholder-mocha focus:border-caramel focus:ring-1 focus:ring-caramel focus:outline-none print:hidden"
 	/>
 
 	<!-- Jump to -->
 	{#if !q}
-		<nav class="mb-6 flex flex-wrap gap-2" aria-label="Jump to section">
+		<nav class="mb-6 flex flex-wrap gap-2 print:hidden" aria-label="Jump to section">
 			{#each sections as s (s.id)}
 				<a
 					href="#{s.id}"
@@ -375,7 +388,7 @@
 					</li>
 				{/each}
 			</ol>
-			<div class="mt-4 flex flex-wrap gap-3">
+			<div class="mt-4 flex flex-wrap gap-3 print:hidden">
 				<BaseButton palette="matcha" onclick={() => goto(resolve('/(app)/recommend'))}>New Recommendation</BaseButton>
 				<BaseButton palette="navy" onclick={() => goto(resolve('/(app)/history'))}>View History</BaseButton>
 			</div>
@@ -392,7 +405,10 @@
 					</div>
 				{/each}
 			</div>
-			<h3 class="mt-5 mb-2 font-semibold">Suitability levels</h3>
+			<p class="mt-4 text-xs text-cream/70">
+				Current evaluated pathways: Compost &amp; Soil Amendment, Adsorbent Applications, and Gardening.
+			</p>
+			<h3 class="mt-4 mb-2 font-semibold">Suitability levels</h3>
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 				{#each tiers as t (t.name)}
 					<div class="rounded-md bg-ground/50 p-3">
@@ -425,7 +441,7 @@
 				{#each filteredPathways as p (p.name)}
 					<div class="rounded-md bg-ground/50 p-4">
 						<p class="font-semibold text-caramel">{p.name}</p>
-						<p class="mt-1 text-xs text-milk/60">Predicts: {p.predicts}</p>
+						<p class="mt-1 text-xs text-milk/60">Evaluates: {p.predicts}</p>
 						<p class="mt-2 text-sm text-[#9be0af]">✓ {p.best}</p>
 						<p class="mt-1 text-sm text-[#f29b94]">✕ {p.avoid}</p>
 					</div>
@@ -514,7 +530,7 @@
 		<section id="references" class="scroll-mt-6 rounded-lg border border-milk/20 bg-espresso/50 p-5">
 			<h2 class="mb-4 text-2xl font-semibold text-caramel">References</h2>
 			<p class="mb-3 text-sm text-milk/75">
-				The regression formulas and recipes are based on the following studies:
+				Scoring rules, pathway guidance, and reuse concepts reflect:
 			</p>
 			<ul class="list-disc space-y-1 pl-5 text-sm text-milk/75 marker:text-caramel">
 				{#each references as r (r)}
@@ -524,3 +540,80 @@
 		</section>
 	{/if}
 </div>
+
+<style>
+	@media print {
+		:global(body) {
+			background: #ffffff !important;
+			color: #18181b !important;
+			-webkit-print-color-adjust: exact;
+			print-color-adjust: exact;
+		}
+
+		.help-print-root {
+			max-width: 100% !important;
+			padding: 0.25in !important;
+			color: #18181b !important;
+			font-size: 10.5pt;
+			line-height: 1.45;
+		}
+
+		.help-print-root section {
+			background: #ffffff !important;
+			border: 1px solid #d4d4d8 !important;
+			padding: 1rem !important;
+			margin-bottom: 1rem !important;
+			border-radius: 6px !important;
+		}
+
+		.help-print-root h1,
+		.help-print-root h2,
+		.help-print-root h3,
+		.help-print-root dt,
+		.help-print-root summary {
+			color: #18181b !important;
+			break-after: avoid;
+			page-break-after: avoid;
+		}
+
+		.help-print-root p,
+		.help-print-root dd,
+		.help-print-root li {
+			color: #27272a !important;
+		}
+
+		.help-print-root .text-cream,
+		.help-print-root .text-milk,
+		.help-print-root .text-milk\/75,
+		.help-print-root .text-milk\/60,
+		.help-print-root .text-caramel {
+			color: #18181b !important;
+		}
+
+		.help-print-root [class*='bg-ground'],
+		.help-print-root [class*='bg-espresso'],
+		.help-print-root [class*='bg-caramel'] {
+			background: #f8fafc !important;
+			border-color: #cbd5e1 !important;
+		}
+
+		.help-print-root li,
+		.help-print-root dl > div,
+		.help-print-root details,
+		.help-print-root .grid > div {
+			break-inside: avoid;
+			page-break-inside: avoid;
+		}
+
+		.help-print-root .grid {
+			grid-template-columns: 1fr !important;
+			gap: 0.6rem !important;
+		}
+
+		.help-print-root details > p {
+			display: block !important;
+			padding-left: 0.5rem;
+			border-left: 2px solid #cbd5e1;
+		}
+	}
+</style>

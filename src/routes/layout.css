@@ -2,26 +2,91 @@
 @plugin '@tailwindcss/forms';
 
 @theme {
-	/* Dark Colors (Dark > Light) */
-	--color-ground: #2b1e1a;
-	--color-espresso: #3e2b25;
-	--color-hazelnut: #533c33;
-	--color-mocha: #6f4e37;
+	/* Soft coffee pastels for pages, cards and buttons */
+	--color-ground: #f4e8dc;
+	--color-espresso: #ffffff;
+	--color-hazelnut: #faf5f0;
+	--color-mocha: #e9d9ca;
 
-	/* Light Colors (Light > Dark) */
-	--color-milk: #F7F2EB;
-	--color-cream: #F2EAE1;
-	--color-oat: #DFD1C2;
-	--color-almond: #D2BFAB;
+	/* Readable ink for text on pastel surfaces */
+	--color-ink: #3b3330;
+	--color-ink-soft: #6d5f58;
+	--color-ink-faint: #9a8c83;
 
-	/* Neutral Colors */
-	--color-slate: #938b86;
+	/* Light layers: kept for compatibility, now mapped to ink tones */
+	--color-milk: #3b3330;
+	--color-cream: #4b423d;
+	--color-oat: #7a6b62;
+	--color-almond: #a89382;
 
-	/* Accents (Rainbow) */
-	--color-berry: #8b263e;
-	--color-spice: #9e472a;
-	--color-caramel: #c87d43;
-	--color-matcha: #5b7053;
-	--color-navy: #2B4162;
-	--color-lavender: #9a8c9e;
+	/* Neutral */
+	--color-slate: #e7e1dc;
+
+	/* Pastel accents */
+	--color-berry: #f0ccd6;
+	--color-spice: #ebc9b6;
+	--color-caramel: #f0d9b8;
+	--color-caramel-soft: #f8ecdc;
+	--color-matcha: #d9e9dc;
+	--color-navy: #d5e3f0;
+	--color-lavender: #e5dcef;
+
+	/* Surfaces used by cards, panels and inputs */
+	--color-surface: #ffffff;
+	--color-surface-raised: #ffffff;
+	--color-surface-sunken: #faf6f2;
+	--color-surface-deep: #f2ebe4;
+
+	/* Borders and dividers */
+	--color-line: #e7ddd3;
+	--color-line-strong: #d8c6b6;
+	--color-line-soft: #f0e9e2;
+	--color-line-muted: #eee5dc;
+
+	/* Status colors: suitability, contamination and messages */
+	--color-success: #dcede2;
+	--color-success-line: #bcdcc7;
+	--color-success-raised: #eaf6ee;
+	--color-success-bright: #c8e6d2;
+	--color-success-soft: #f0f8f3;
+
+	--color-warning: #f4e2bd;
+
+	--color-danger: #f7dfe2;
+	--color-danger-line: #e9bfc5;
+	--color-danger-line-bright: #f0ced3;
+	--color-danger-deep: #fbedee;
+	--color-danger-raised: #f8e4e7;
+	--color-danger-bright: #f2c8cd;
+	--color-danger-soft: #fdf0f1;
+
+	/* Wet SCG photo class */
+	--color-wet: #d9e8f1;
+
+	/* Chart lines: soft, but readable on white */
+	--color-chart-green: #6e9c78;
+	--color-chart-gold: #c79a5e;
+	--color-chart-blue: #7c9eb2;
+	--color-chart-red: #c77b7b;
+}
+
+@layer base {
+	:root {
+		color-scheme: light;
+	}
+
+	body {
+		background-color: var(--color-hazelnut);
+		color: var(--color-ink);
+	}
+
+	::selection {
+		background-color: color-mix(in srgb, var(--color-caramel) 45%, transparent);
+		color: var(--color-ink);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-ink-soft);
+		outline-offset: 2px;
+	}
 }
