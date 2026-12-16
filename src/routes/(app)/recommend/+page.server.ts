@@ -30,7 +30,8 @@ export const actions: Actions = {
 		const brewingMethod = String(formData.get('brewingMethod') ?? 'Not Indicated');
 		const groundSize = String(formData.get('groundSize') ?? 'Medium');
 		const moistureCondition = String(formData.get('moistureCondition') ?? 'Dry');
-		const scgAmount = Number(formData.get('scgAmount') ?? 0);
+		const amountText = String(formData.get('scgAmount') ?? '').trim();
+		const scgAmount = amountText ? Number(amountText) : null;
 		const storageDuration = String(formData.get('storageDuration') ?? 'Freshly Collected');
 		const processingState = String(formData.get('processingState') ?? 'Raw');
 		const dryingCondition = String(formData.get('dryingCondition') ?? 'Not Dried');
@@ -42,11 +43,13 @@ export const actions: Actions = {
 		const detections = parseJsonArray<CvDetection>(formData.get('cvDetections'), []);
 		const imageDataUrl = String(formData.get('imageDataUrl') ?? '').trim() || null;
 
-		if (!Number.isFinite(scgAmount) || scgAmount <= 0) {
-			return fail(400, { message: 'Please enter a valid SCG amount greater than 0.' });
+		if (amountText && (!Number.isFinite(scgAmount) || (scgAmount ?? 0) <= 0)) {
+			return fail(400, {
+				message: 'Enter an amount above 0, or leave the amount blank.'
+			});
 		}
 		if (contamination.length === 0) {
-			return fail(400, { message: 'Please select at least one contamination option.' });
+			return fail(400, { message: 'Please choose at least one option under Visible mold or debris.' });
 		}
 
 		const evaluated = evaluateScgPathways({
@@ -78,7 +81,7 @@ export const actions: Actions = {
 
 		return {
 			evaluated: {
-				batch: `${coffeeBlend} · ${scgAmount}g`,
+				batch: `${coffeeBlend}${scgAmount ? ` · ${scgAmount} g` : ''}`,
 				imageDataUrl,
 				topRuleId: evaluated.topRuleId,
 				matchedRules: evaluated.matchedRules,
@@ -123,11 +126,11 @@ export const actions: Actions = {
 			parsedForm = JSON.parse(formJson);
 			parsedResults = JSON.parse(resultsJson);
 		} catch {
-			return fail(400, { saveError: 'Invalid recommendation payload.' });
+			return fail(400, { saveError: 'The recommendation could not be saved. Please try again.' });
 		}
 
 		if (parsedResults.length === 0) {
-			return fail(400, { saveError: 'No recommendation results to save.' });
+			return fail(400, { saveError: 'There are no results to save. Please get a recommendation first.' });
 		}
 
 		const detections = parseJsonArray<CvDetection>(formData.get('cvDetections'), []);
