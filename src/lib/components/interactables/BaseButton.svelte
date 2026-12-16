@@ -53,7 +53,7 @@
 <button
     class={[
         palettes[palette],
-        'flex items-center gap-1 rounded-md border-2 border-transparent px-4 py-2 transition',
+        'flex items-center gap-1 rounded-md border-2 border-transparent disabled:hover:border-transparent disabled:opacity-40 px-4 py-2 transition',
         className
     ]}
     {...restProps}

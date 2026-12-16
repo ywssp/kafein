@@ -6,7 +6,16 @@
 	import { fileToThumbnail } from '$lib/components/layout/photoThumbnail';
 	import PageHeader from '$lib/components/text/PageHeader.svelte';
 	import InputField from '$lib/components/inputs/FormInput.svelte';
-	import BasicButton from '$lib/components/inputs/BasicButton.svelte';
+	import BaseButton from '$lib/components/interactables/BaseButton.svelte';
+
+	import ImageAddIcon from '@iconify-svelte/mdi/image-add';
+	import NavigateNextIcon from '@iconify-svelte/mdi/navigate-next';
+	import SparklesIcon from '@iconify-svelte/mdi/sparkles';
+	import RefreshIcon from '@iconify-svelte/mdi/refresh';
+	import CheckIcon from '@iconify-svelte/mdi/check';
+	import ContentSaveIcon from '@iconify-svelte/mdi/content-save';
+	import DoorOpenIcon from '@iconify-svelte/mdi/door-open';
+	import HistoryIcon from '@iconify-svelte/mdi/history';
 
 	let { form: actionData } = $props();
 
@@ -216,6 +225,9 @@
 	let cvLoading = $state(false);
 	let cvAnalysis = $state<CvAnalysis | null>(null);
 	let cvError = $state('');
+	let photoAutofilled = $state<{ moistureCondition?: string; materials: string[] }>({
+		materials: []
+	});
 	let cvDetectionsJson = $derived(JSON.stringify(cvAnalysis?.detections ?? []));
 
 	async function analyzePhoto(): Promise<CvAnalysis | null> {
@@ -224,6 +236,7 @@
 		cvLoading = true;
 		cvError = '';
 		cvAnalysis = null;
+		photoAutofilled = { materials: [] };
 
 		try {
 			const response = await fetch('/api/cv/analyze', {
@@ -239,14 +252,20 @@
 
 			cvAnalysis = body as CvAnalysis;
 
-			const suggestedContamination = cvAnalysis.suggestions?.contamination;
 			const suggestedMaterials = cvAnalysis.suggestions?.materials;
 
-			if (cvAnalysis.available && suggestedContamination?.length) {
-				form.contamination = [...suggestedContamination];
+			if (cvAnalysis.available && cvAnalysis.classification) {
+				if (cvAnalysis.classification.label === 'Wet SCG') {
+					form.moistureCondition = 'Wet';
+					photoAutofilled.moistureCondition = 'Wet';
+				} else if (cvAnalysis.classification.label === 'Dry SCG') {
+					form.moistureCondition = 'Dry';
+					photoAutofilled.moistureCondition = 'Dry';
+				}
 			}
 			if (cvAnalysis.available && suggestedMaterials?.length) {
 				form.materials = Array.from(new Set([...form.materials, ...suggestedMaterials]));
+				photoAutofilled.materials = [...suggestedMaterials];
 			}
 			return cvAnalysis;
 		} catch (error) {
@@ -260,6 +279,7 @@
 	function clearCvAnalysis() {
 		cvAnalysis = null;
 		cvError = '';
+		photoAutofilled = { materials: [] };
 	}
 
 	let recommended = $derived((results ?? []).filter((r) => !r.isInfo));
@@ -330,7 +350,9 @@
 	}
 
 	let isFormValid = $derived(
-		!evaluating && Number(form.scgAmount) > 0 && form.contamination.length > 0
+		!evaluating &&
+			(form.scgAmount === '' || Number(form.scgAmount) > 0) &&
+			form.contamination.length > 0
 	);
 
 	function resetForm() {
@@ -406,13 +428,14 @@
 <PageHeader pageTitle="Recommend" description="Get a recommendation for reusing your SCG" />
 
 <!-- Progress -->
-<nav class="mt-16 px-12" aria-label="Progress">
+<nav class="mt-16 mb-8 px-12" aria-label="Progress">
 	<ol class="flex flex-wrap items-center gap-x-3 gap-y-2 text-4xl">
 		{#each ['Photo', 'Details', 'Recommendations'] as label, i (label)}
 			{@const n = i + 1}
 			<li class="flex items-center gap-2">
 				<span
-					class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold {currentStep === n
+					class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold {currentStep ===
+					n
 						? 'bg-caramel text-[#2b1810]'
 						: currentStep > n
 							? 'bg-[#34593f] text-cream'
@@ -420,7 +443,9 @@
 				>
 					{currentStep > n ? '✓' : n}
 				</span>
-				<span class={currentStep === n ? 'font-semibold text-caramel' : 'text-cream/70'}>{label}</span>
+				<span class={currentStep === n ? 'font-semibold text-caramel' : 'text-cream/70'}
+					>{label}</span
+				>
 				{#if n < 3}<span class="mx-5 h-px w-8 bg-[#6e4833]"></span>{/if}
 			</li>
 		{/each}
@@ -437,8 +462,8 @@
 		{#if !formVisible}
 			<h2 class="text-4xl font-semibold text-caramel">Step 1: Photograph your SCG</h2>
 			<p class="mt-3 max-w-4xl text-lg leading-relaxed text-cream/80">
-				Spread the grounds on a plain, light-colored tray in even light (no flash, no shadows) and take a photo from
-				directly above. The photo is kept with your batch record.
+				Spread the grounds on a plain, light-colored tray in even light (no flash, no shadows) and
+				take a photo from directly above. The photo is kept with your batch record.
 			</p>
 
 			{#if photoError}
@@ -482,9 +507,12 @@
 						class="hidden"
 					/>
 
-					<BasicButton type="button" onclick={() => uploadInput?.click()}>Upload Photo</BasicButton>
-					<BasicButton
+					<BaseButton type="button" palette="caramel" onclick={() => uploadInput?.click()}>
+						<ImageAddIcon class="h-6" /> Select Photo</BaseButton
+					>
+					<BaseButton
 						type="button"
+						palette="matcha"
 						onclick={continueWithPhoto}
 						disabled={!photoFile ||
 							!photoDataUrl ||
@@ -493,8 +521,8 @@
 								cvAnalysis && (!cvAnalysis.available || !cvAnalysis.properties?.coffeeGrounds)
 							)}
 					>
-						Continue
-					</BasicButton>
+						<NavigateNextIcon class="h-6" />Proceed to Form
+					</BaseButton>
 
 					<button
 						type="button"
@@ -506,14 +534,11 @@
 
 					{#if photoDataUrl}
 						<div class="border-t border-[#6e4833] pt-4 text-left">
-							<BasicButton
-								type="button"
-								variant="secondary"
-								onclick={analyzePhoto}
-								disabled={cvLoading}
-							>
-								{cvLoading ? 'Analyzing photo…' : 'Analyze Photo (YOLO)'}
-							</BasicButton>
+							<BaseButton type="button" palette="milk" onclick={analyzePhoto} disabled={cvLoading}>
+								<SparklesIcon class="h-6" />{cvLoading
+									? 'Analyzing photo…'
+									: 'Analyze Photo using YOLO'}
+							</BaseButton>
 
 							{#if cvError}
 								<p class="mt-2 text-sm text-[#f29b94]" role="alert">{cvError}</p>
@@ -522,7 +547,10 @@
 							{#if cvAnalysis}
 								{#if cvAnalysis.available}
 									<p class="mt-3 text-xs tracking-wide text-cream/60 uppercase">
-										{cvAnalysis.model} · {cvAnalysis.detections.length} detection(s)
+										{cvAnalysis.model} · {cvAnalysis.detections.length} detection{cvAnalysis
+											.detections.length > 1
+											? 's'
+											: ''}
 									</p>
 									{#if cvAnalysis.classification}
 										<div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-cream">
@@ -538,6 +566,12 @@
 												{Math.round(cvAnalysis.classification.confidence * 100)}%
 											</span>
 										</div>
+										{#if cvAnalysis.classification.label === 'Wet SCG' || cvAnalysis.classification.label === 'Dry SCG'}
+											<p class="mt-1 text-xs text-cream/70">
+												Moisture Condition was pre-filled from the photo. You can change it in the
+												form.
+											</p>
+										{/if}
 									{/if}
 									{#if cvAnalysis.detections.length > 0}
 										<ul class="mt-1 space-y-1 text-sm text-cream">
@@ -586,17 +620,17 @@
 						/>
 					{/if}
 					<div>
-						<h2 class="text-lg font-semibold text-caramel">
-							{photoStatus === 'added' ? 'Photo added' : 'No photo added'}
+						<h2 class="text-2xl font-semibold text-caramel">
+							{photoStatus === 'added' ? 'Photo attached' : 'No photo attached'}
 						</h2>
-						<p class="text-xs text-cream/70">
+						<p class="text-lg text-cream/70">
 							{photoStatus === 'added' ? photoFile?.name : 'You are entering the details manually.'}
 						</p>
 					</div>
 				</div>
-				<button type="button" class="text-sm text-cream/70 underline hover:text-caramel" onclick={changePhoto}>
-					{photoStatus === 'added' ? 'Change photo' : 'Add a photo'}
-				</button>
+				<BaseButton onclick={changePhoto} palette={photoStatus === 'added' ? 'caramel' : 'matcha'}>
+					{photoStatus === 'added' ? 'Change photo' : 'Add a photo'}</BaseButton
+				>
 			</div>
 		{/if}
 	</div>
@@ -628,13 +662,16 @@
 				await update({ reset: false });
 			};
 		}}
-		class="coffee-form mt-8 px-12 pb-12"
+		class="mt-8 px-12 pb-12"
 	>
 		<input type="hidden" name="cvDetections" value={cvDetectionsJson} />
 		<input type="hidden" name="imageDataUrl" value={photoDataUrl ?? ''} />
 
 		{#if actionData?.message}
-			<div class="mb-6 rounded-lg border-2 border-[#8c3b32] bg-[#5e251f] p-4 text-sm text-cream" role="alert">
+			<div
+				class="mb-6 rounded-lg border-2 border-[#8c3b32] bg-[#5e251f] p-4 text-sm text-cream"
+				role="alert"
+			>
 				{actionData.message}
 			</div>
 		{/if}
@@ -642,10 +679,24 @@
 		<div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-2">
 			<div class="md:col-span-2">
 				<h2 class="text-2xl font-semibold text-caramel">Step 2: Enter the details</h2>
-				<p class="mt-1 text-sm text-cream/80">
+				<p class="mt-1 text-lg text-cream/80">
 					Describe the batch in the photo. Every field can be filled in or changed.
 				</p>
 			</div>
+
+			{#if photoAutofilled.moistureCondition || photoAutofilled.materials.length > 0}
+				<div class="rounded-lg bg-lavender p-4 md:col-span-2">
+					<h3 class="text-xl font-semibold tracking-wide">Details dervied from photo</h3>
+					<ul class="mt-2 space-y-1 text-lg text-ground">
+						{#if photoAutofilled.moistureCondition}
+							<li>Moisture Condition: {photoAutofilled.moistureCondition}</li>
+						{/if}
+						{#if photoAutofilled.materials.length > 0}
+							<li>Materials Mixed In: {photoAutofilled.materials.join(', ')}</li>
+						{/if}
+					</ul>
+				</div>
+			{/if}
 
 			<div class="md:col-span-2">
 				<InputField
@@ -726,27 +777,38 @@
 				{/each}
 			</InputField>
 
-			<InputField
-				id="scg_amount"
-				name="scgAmount"
-				type="number"
-				inputmode="numeric"
-				label="SCG Amount (grams)"
-				required
-				min={1}
-				placeholder="Enter amount in grams (e.g. 250)"
-				bind:value={form.scgAmount}
-				onkeydown={(e) => {
-					if (['e', 'E', '+', '-'].includes(e.key)) {
-						e.preventDefault();
-					}
-				}}
-				oninput={(e) => {
-					const target = e.currentTarget as HTMLInputElement;
-					target.value = target.value.replace(/[^0-9.]/g, '');
-					form.scgAmount = target.value;
-				}}
-			/>
+			<div>
+				<InputField
+					id="scg_amount"
+					name="scgAmount"
+					type="number"
+					inputmode="numeric"
+					label="SCG Amount (grams)"
+					min={0}
+					step="any"
+					aria-invalid={form.scgAmount !== '' && Number(form.scgAmount) === 0}
+					aria-describedby={form.scgAmount !== '' && Number(form.scgAmount) === 0
+						? 'scg_amount_error'
+						: undefined}
+					placeholder="250g"
+					bind:value={form.scgAmount}
+					onkeydown={(e) => {
+						if (['e', 'E', '+', '-'].includes(e.key)) {
+							e.preventDefault();
+						}
+					}}
+					oninput={(e) => {
+						const target = e.currentTarget as HTMLInputElement;
+						target.value = target.value.replace(/[^0-9.]/g, '');
+						form.scgAmount = target.value;
+					}}
+				/>
+				{#if form.scgAmount !== '' && Number(form.scgAmount) === 0}
+					<p id="scg_amount_error" class="mt-2 text-sm text-[#f29b94]" role="alert">
+						Enter an amount greater than zero, or leave this field blank.
+					</p>
+				{/if}
+			</div>
 
 			<InputField
 				id="storage_duration"
@@ -806,28 +868,37 @@
 		</div>
 
 		<div class="mt-12 flex justify-between">
-			<BasicButton type="button" onclick={resetForm} variant="danger">Reset</BasicButton>
-			<BasicButton type="submit" disabled={!isFormValid}>
+			<BaseButton type="button" onclick={resetForm} palette="berry"
+				><RefreshIcon class="h-6" /> Reset</BaseButton
+			>
+			<BaseButton type="submit" disabled={!isFormValid} palette="caramel">
+				<CheckIcon class="h-6" />
 				{evaluating ? 'Evaluating…' : 'Get Recommendation'}
-			</BasicButton>
+			</BaseButton>
 		</div>
 	</form>
 {/if}
 
 <!-- Step 3: Recommendation results (limited to 3 pathways) -->
 {#if results}
-	<section id="results-section" class="mt-4 px-12 pb-20 font-serif">
+	<section id="results-section" class="mt-4 px-12 pb-20">
 		<div class="mb-8 border-t-2 border-[#6e4833] pt-8">
 			<h2 class="text-3xl font-bold text-caramel">Assessment & Application Recommendations</h2>
 			<p class="mt-1 text-cream/80">
-				Evaluated for <strong>{form.scgAmount}g</strong> of <strong>{form.coffeeBlend}</strong> SCG ({form.moistureCondition},
+				Evaluated for <strong>{form.scgAmount ? `${form.scgAmount}g` : 'unspecified amount'}</strong>
+				of <strong>{form.coffeeBlend}</strong> SCG
+				({form.moistureCondition},
 				{form.processingState})
 			</p>
 
 			{#if classification}
 				<div class="mt-4 flex flex-wrap items-center gap-2 text-sm text-cream">
 					<span class="text-cream/70">SCG classification</span>
-					<span class="rounded px-2.5 py-1 text-sm font-bold {classificationBadge[classification.label]}">
+					<span
+						class="rounded px-2.5 py-1 text-sm font-bold {classificationBadge[
+							classification.label
+						]}"
+					>
 						{classification.label}
 					</span>
 					<span class="font-mono text-xs text-caramel">
@@ -1039,8 +1110,8 @@
 
 		{#if form.intendedApp !== 'Explore All Applications'}
 			<div class="mt-6 text-sm text-cream/70">
-				Note: The recommendation for your intended application is highlighted above. Other
-				pathways are also evaluated for comparison.
+				Note: The recommendation for your intended application is highlighted above. Other pathways
+				are also evaluated for comparison.
 			</div>
 		{/if}
 
@@ -1068,7 +1139,11 @@
 			}}
 			class="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 border-[#6e4833] bg-[#4a2e20] p-5"
 		>
-			<input type="hidden" name="batch" value="{form.coffeeBlend} · {form.scgAmount}g" />
+			<input
+				type="hidden"
+				name="batch"
+				value="{form.coffeeBlend} · {form.scgAmount ? `${form.scgAmount}g` : 'amount not specified'}"
+			/>
 			<input type="hidden" name="imageDataUrl" value={photoDataUrl ?? ''} />
 			<input type="hidden" name="cvDetections" value={cvDetectionsJson} />
 			<input type="hidden" name="formJson" value={JSON.stringify($state.snapshot(form))} />
@@ -1108,13 +1183,13 @@
 				{/if}
 				<div class="flex items-center justify-end gap-3">
 					{#if saved}
-						<BasicButton type="button" onclick={() => goto(resolve('/(app)/history'))}>
-							View History
-						</BasicButton>
+						<BaseButton type="button" palette="caramel" onclick={() => goto(resolve('/(app)/history'))}>
+							 <HistoryIcon class="h-6" />View History
+						</BaseButton>
 					{:else}
-						<BasicButton type="submit" disabled={saving}>
-							{saving ? 'Saving…' : 'Save Recommendation'}
-						</BasicButton>
+						<BaseButton type="submit" palette="matcha" disabled={saving}>
+							 <ContentSaveIcon class="h-6" /> {saving ? 'Saving…' : 'Save Recommendation'}
+						</BaseButton>
 					{/if}
 				</div>
 			</div>
@@ -1136,21 +1211,17 @@
 				This recommendation hasn't been saved to your history. If you leave now, it will be lost.
 			</p>
 			<div class="mt-6 flex flex-wrap justify-end gap-3">
-				<BasicButton type="button" variant="danger" onclick={leaveWithoutSaving}>
-					Leave without saving
-				</BasicButton>
-				<BasicButton type="button" onclick={stay}>Stay</BasicButton>
-				<BasicButton type="button" onclick={saveAndLeave}>Save & leave</BasicButton>
+				<BaseButton type="button" palette="berry" onclick={leaveWithoutSaving}>
+					<DoorOpenIcon class="h-6" />Leave without saving
+				</BaseButton>
+				<BaseButton type="button" palette="caramel" onclick={stay}>Stay</BaseButton>
+				<BaseButton type="button" palette="matcha" onclick={saveAndLeave}> <ContentSaveIcon class="h-6" />Save & leave</BaseButton>
 			</div>
 		</div>
 	</div>
 {/if}
 
 <style>
-	.coffee-form {
-		margin: 0 auto;
-	}
-
 	.coffee-fieldset {
 		background-color: #4a2e20;
 		border: 2px solid #6e4833;
